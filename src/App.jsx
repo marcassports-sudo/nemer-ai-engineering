@@ -4,18 +4,51 @@ import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
 const db = url && key ? createClient(url, key) : null;
+
+const emptyForm = {
+  name: '',
+  category: '',
+  sku: '',
+  quantity: '1',
+  unit: 'piece',
+  unit_price: '',
+  min_quantity: '',
+  supplier_name: '',
+  storage_location: '',
+  image_url: '',
+  length_mm: '',
+  width_mm: '',
+  height_mm: '',
+  outer_diameter_mm: '',
+  inner_diameter_mm: '',
+  thickness_mm: '',
+  weight_kg: '',
+  material_type: '',
+  load_capacity_kg: '',
+  notes: ''
+};
+
+const dimensions = [
+  ['length_mm', 'الطول (mm)'],
+  ['width_mm', 'العرض (mm)'],
+  ['height_mm', 'الارتفاع (mm)'],
+  ['outer_diameter_mm', 'القطر الخارجي (mm)'],
+  ['inner_diameter_mm', 'القطر الداخلي (mm)'],
+  ['thickness_mm', 'السماكة (mm)'],
+  ['weight_kg', 'الوزن (kg)'],
+  ['load_capacity_kg', 'الحمولة القصوى (kg)']
+];
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [materials, setMaterials] = useState([]);
-  const [name, setName] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [category, setCategory] = useState('Steel Tube');
+  const [form, setForm] = useState(emptyForm);
+  const [customSpecs, setCustomSpecs] = useState([]);
   const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!db) return;
@@ -27,7 +60,8 @@ export default function App() {
   async function login(e) {
     e.preventDefault();
     const { error } = await db.auth.signInWithPassword({
-      email, password
+      email,
+      password
     });
     setMessage(error ? error.message : '');
   }
@@ -46,92 +80,237 @@ export default function App() {
     if (session) loadMaterials();
   }, [session]);
 
+  function updateField(field, value) {
+    setForm(previous => ({ ...previous, [field]: value }));
+  }
+
+  function addCustomSpec() {
+    setCustomSpecs(previous => [...previous, { name: '', value: '' }]);
+  }
+
+  function updateCustomSpec(index, field, value) {
+    setCustomSpecs(previous =>
+      previous.map((item, i) =>
+        i === index ? { ...item, [field]: value } : item
+      )
+    );
+  }
+
+  function removeCustomSpec(index) {
+    setCustomSpecs(previous => previous.filter((_, i) => i !== index));
+  }
+
   async function addMaterial(e) {
     e.preventDefault();
-    const { error } = await db.from('raw_materials').insert({
-      material_name: name,
-      category,
-      quantity: Number(quantity),
-      unit: 'piece'
+    setSaving(true);
+    setMessage('');
+
+    const specifications = {};
+    customSpecs.forEach(item => {
+      if (item.name.trim()) {
+        specifications[item.name.trim()] = item.value;
+      }
     });
 
-    if (error) setMessage(error.message);
-    else {
-      setName('');
-      setQuantity('1');
-      setMessage('تمت إضافة المادة بنجاح');
+    const numericFields = [
+      'quantity', 'unit_price', 'min_quantity',
+      'length_mm', 'width_mm', 'height_mm',
+      'outer_diameter_mm', 'inner_diameter_mm',
+      'thickness_mm', 'weight_kg', 'load_capacity_kg'
+    ];
+
+    const record = {
+      material_name: form.name.trim(),
+      category: form.category.trim() || 'غير مصنف',
+      unit: form.unit.trim() || 'piece',
+      supplier_name: form.supplier_name || null,
+      storage_location: form.storage_location || null,
+      image_url: form.image_url || null,
+      material_type: form.material_type || null,
+      notes: form.notes || null,
+      sku: form.sku || null,
+      specifications,
+    };
+
+    numericFields.forEach(field => {
+      record[field] = form[field] === '' ? null : Number(form[field]);
+    });
+
+    const { error } = await db
+      .from('raw_materials')
+      .insert(record);
+
+    setSaving(false);
+
+    if (error) {
+      setMessage('حدث خطأ: ' + error.message);
+    } else {
+      setForm(emptyForm);
+      setCustomSpecs([]);
+      setMessage('تمت إضافة القطعة بنجاح');
       loadMaterials();
     }
   }
 
-  if (!db) return <main className="screen">
-    <h1>NEMER AI ENGINEERING</h1>
-    <p>يرجى إعداد اتصال Supabase في إعدادات الاستضافة.</p>
-  </main>;
+  if (!db) {
+    return <main className="screen">
+      <h1>NEMER AI ENGINEERING</h1>
+      <p>يرجى إعداد اتصال Supabase في إعدادات الاستضافة.</p>
+    </main>;
+  }
 
-  if (!session) return <main className="screen">
-    <form className="login" onSubmit={login}>
-      <h1>NEMER <span>AI</span></h1>
-      <p>ENGINEERING WORKSPACE</p>
-      <h2>تسجيل الدخول</h2>
-      <input type="email" placeholder="البريد الإلكتروني"
-        value={email} onChange={e => setEmail(e.target.value)} required />
-      <input type="password" placeholder="كلمة المرور"
-        value={password} onChange={e => setPassword(e.target.value)} required />
-      <button>دخول</button>
-      {message && <p>{message}</p>}
-    </form>
-  </main>;
-
-  return <main className="dashboard">
-    <header>
-      <h1>NEMER <span>AI</span></h1>
-      <button onClick={() => db.auth.signOut()}>تسجيل الخروج</button>
-    </header>
-
-    <h2>لوحة التحكم</h2>
-    <p>مرحباً بك في مركز التصميم الهندسي</p>
-
-    <section className="modules">
-      <article>📦<h3>Raw Materials</h3><p>المخزون</p></article>
-      <article>🧠<h3>AI Design Studio</h3><p>ابتكار الأجهزة</p></article>
-      <article>📐<h3>3D CAD</h3><p>التصميم ثلاثي الأبعاد</p></article>
-      <article>⚙️<h3>Biomechanics</h3><p>تحليل الحركة</p></article>
-      <article>🏭<h3>Manufacturing</h3><p>التصنيع</p></article>
-      <article>💰<h3>Cost Analysis</h3><p>التكلفة</p></article>
-    </section>
-
-    <section className="inventory">
-      <h2>إضافة مادة إلى المخزون</h2>
-      <form onSubmit={addMaterial}>
-        <input placeholder="اسم المادة"
-          value={name} onChange={e => setName(e.target.value)} required />
-        <select value={category}
-          onChange={e => setCategory(e.target.value)}>
-          <option>Steel Tube</option>
-          <option>Steel Sheet</option>
-          <option>Round Bar</option>
-          <option>Flat Bar</option>
-          <option>Other</option>
-        </select>
-        <input type="number" min="0" step="0.01"
-          value={quantity}
-          onChange={e => setQuantity(e.target.value)} required />
-        <button>إضافة للمخزون</button>
+  if (!session) {
+    return <main className="screen">
+      <form className="login" onSubmit={login}>
+        <h1>NEMER <span>AI</span></h1>
+        <p>ENGINEERING WORKSPACE</p>
+        <h2>تسجيل الدخول</h2>
+        <input type="email" placeholder="البريد الإلكتروني"
+          value={email} onChange={e => setEmail(e.target.value)} required />
+        <input type="password" placeholder="كلمة المرور"
+          value={password} onChange={e => setPassword(e.target.value)} required />
+        <button>دخول</button>
+        {message && <p>{message}</p>}
       </form>
+    </main>;
+  }
 
-      {message && <p>{message}</p>}
+  return (
+    <main className="dashboard">
+      <header>
+        <div>
+          <h1>NEMER <span>AI</span></h1>
+          <p>ENGINEERING WORKSPACE</p>
+        </div>
+        <button onClick={() => db.auth.signOut()}>تسجيل الخروج</button>
+      </header>
 
-      <h2>المواد المسجلة ({materials.length})</h2>
-      {materials.map(item => (
-        <article className="material" key={item.id}>
-          <b>{item.material_name}</b>
-          <span>{item.category}</span>
-          <span>{item.quantity} {item.unit}</span>
-        </article>
-      ))}
-    </section>
+      <h2>لوحة التحكم</h2>
+      <p>مركز التصميم والهندسة والتصنيع</p>
 
-    <footer>NEMER AI ENGINEERING · PRIVATE</footer>
-  </main>;
+      <section className="modules">
+        <article>📦<h3>Raw Materials</h3><p>المخزون</p></article>
+        <article>🧠<h3>AI Design Studio</h3><p>ابتكار الأجهزة</p></article>
+        <article>📐<h3>3D CAD</h3><p>التصميم ثلاثي الأبعاد</p></article>
+        <article>⚙️<h3>Biomechanics</h3><p>تحليل الحركة</p></article>
+        <article>🏭<h3>Manufacturing</h3><p>التصنيع</p></article>
+        <article>💰<h3>Cost Analysis</h3><p>التكلفة</p></article>
+      </section>
+
+      <section className="inventory">
+        <h2>إضافة قطعة جديدة للمخزون</h2>
+
+        <form onSubmit={addMaterial}>
+          <h3>المعلومات الأساسية</h3>
+          <input placeholder="اسم القطعة (مثلاً: Cable 5mm)"
+            value={form.name}
+            onChange={e => updateField('name', e.target.value)}
+            required />
+
+          <input placeholder="التصنيف (مثلاً: Cables / Weights / Pulleys)"
+            value={form.category}
+            onChange={e => updateField('category', e.target.value)} />
+
+          <input placeholder="رقم القطعة الداخلي SKU"
+            value={form.sku}
+            onChange={e => updateField('sku', e.target.value)} />
+
+          <input placeholder="وحدة القياس (piece / meter / kg)"
+            value={form.unit}
+            onChange={e => updateField('unit', e.target.value)} />
+
+          <h3>المقاسات والأبعاد الهندسية</h3>
+          <div className="field-grid">
+            {dimensions.map(([field, label]) => (
+              <label key={field}>
+                {label}
+                <input type="number" step="0.001" min="0"
+                  placeholder={label}
+                  value={form[field]}
+                  onChange={e => updateField(field, e.target.value)} />
+              </label>
+            ))}
+          </div>
+
+          <h3>المواصفات الفنية</h3>
+          <input placeholder="نوع المادة الخام (Steel / Rubber / Plastic...)"
+            value={form.material_type}
+            onChange={e => updateField('material_type', e.target.value)} />
+
+          <h3>مواصفات إضافية من اختيارك</h3>
+          {customSpecs.map((item, index) => (
+            <div className="custom-row" key={index}>
+              <input placeholder="اسم المواصفة"
+                value={item.name}
+                onChange={e => updateCustomSpec(index, 'name', e.target.value)} />
+              <input placeholder="القيمة"
+                value={item.value}
+                onChange={e => updateCustomSpec(index, 'value', e.target.value)} />
+              <button type="button" className="remove"
+                onClick={() => removeCustomSpec(index)}>حذف</button>
+            </div>
+          ))}
+          <button type="button" onClick={addCustomSpec}>
+            + إضافة مواصفة جديدة
+          </button>
+
+          <h3>المخزون والشراء</h3>
+          <div className="field-grid">
+            <label>الكمية
+              <input type="number" min="0" step="0.01"
+                value={form.quantity}
+                onChange={e => updateField('quantity', e.target.value)}
+                required />
+            </label>
+            <label>سعر الوحدة
+              <input type="number" min="0" step="0.01"
+                value={form.unit_price}
+                onChange={e => updateField('unit_price', e.target.value)} />
+            </label>
+            <label>الحد الأدنى للمخزون
+              <input type="number" min="0" step="0.01"
+                value={form.min_quantity}
+                onChange={e => updateField('min_quantity', e.target.value)} />
+            </label>
+          </div>
+
+          <input placeholder="اسم المورد"
+            value={form.supplier_name}
+            onChange={e => updateField('supplier_name', e.target.value)} />
+
+          <input placeholder="موقع التخزين"
+            value={form.storage_location}
+            onChange={e => updateField('storage_location', e.target.value)} />
+
+          <input placeholder="رابط صورة القطعة (اختياري)"
+            value={form.image_url}
+            onChange={e => updateField('image_url', e.target.value)} />
+
+          <textarea placeholder="ملاحظات إضافية"
+            value={form.notes}
+            onChange={e => updateField('notes', e.target.value)} />
+
+          <button disabled={saving}>
+            {saving ? 'جارٍ الحفظ...' : 'حفظ القطعة في المخزون'}
+          </button>
+        </form>
+
+        {message && <p className="message">{message}</p>}
+
+        <h2>القطع المسجلة ({materials.length})</h2>
+        {materials.map(item => (
+          <article className="material" key={item.id}>
+            <div>
+              <b>{item.material_name}</b>
+              <p>{item.category} · {item.sku || 'بدون SKU'}</p>
+            </div>
+            <span>{item.quantity} {item.unit}</span>
+          </article>
+        ))}
+      </section>
+
+      <footer>NEMER AI ENGINEERING · PRIVATE</footer>
+    </main>
+  );
 }
+
