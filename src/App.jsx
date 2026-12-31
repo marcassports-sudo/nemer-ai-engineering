@@ -7,26 +7,13 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const db = url && key ? createClient(url, key) : null;
 
 const emptyForm = {
-  name: '',
-  category: '',
-  sku: '',
-  quantity: '1',
-  unit: 'piece',
-  unit_price: '',
-  min_quantity: '',
-  supplier_name: '',
-  storage_location: '',
-  image_url: '',
-  length_mm: '',
-  width_mm: '',
-  height_mm: '',
-  outer_diameter_mm: '',
-  inner_diameter_mm: '',
-  thickness_mm: '',
-  weight_kg: '',
-  material_type: '',
-  load_capacity_kg: '',
-  notes: ''
+  name: '', category: '', sku: '', quantity: '1',
+  unit: 'piece', unit_price: '', min_quantity: '',
+  supplier_name: '', storage_location: '', image_url: '',
+  length_mm: '', width_mm: '', height_mm: '',
+  outer_diameter_mm: '', inner_diameter_mm: '',
+  thickness_mm: '', weight_kg: '', material_type: '',
+  load_capacity_kg: '', notes: ''
 };
 
 const dimensions = [
@@ -40,6 +27,13 @@ const dimensions = [
   ['load_capacity_kg', 'الحمولة القصوى (kg)']
 ];
 
+const numericFields = [
+  'quantity', 'unit_price', 'min_quantity',
+  'length_mm', 'width_mm', 'height_mm',
+  'outer_diameter_mm', 'inner_diameter_mm',
+  'thickness_mm', 'weight_kg', 'load_capacity_kg'
+];
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
@@ -49,6 +43,7 @@ export default function App() {
   const [customSpecs, setCustomSpecs] = useState([]);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
 
   useEffect(() => {
     if (!db) return;
@@ -60,8 +55,7 @@ export default function App() {
   async function login(e) {
     e.preventDefault();
     const { error } = await db.auth.signInWithPassword({
-      email,
-      password
+      email, password
     });
     setMessage(error ? error.message : '');
   }
@@ -100,7 +94,75 @@ export default function App() {
     setCustomSpecs(previous => previous.filter((_, i) => i !== index));
   }
 
-  async function addMaterial(e) {
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setCustomSpecs([]);
+    setMessage('');
+  }
+
+  function startEdit(item) {
+    const nextForm = { ...emptyForm };
+
+    nextForm.name = item.material_name || '';
+    nextForm.category = item.category || '';
+    nextForm.sku = item.sku || '';
+    nextForm.quantity = item.quantity ?? '0';
+    nextForm.unit = item.unit || 'piece';
+    nextForm.unit_price = item.unit_price ?? '';
+    nextForm.min_quantity = item.min_quantity ?? '';
+    nextForm.supplier_name = item.supplier_name || '';
+    nextForm.storage_location = item.storage_location || '';
+    nextForm.image_url = item.image_url || '';
+    nextForm.material_type = item.material_type || '';
+    nextForm.notes = item.notes || '';
+
+    dimensions.forEach(([field]) => {
+      nextForm[field] = item[field] ?? '';
+    });
+
+    setForm(nextForm);
+
+    setCustomSpecs(
+      Object.entries(item.specifications || {}).map(([name, value]) => ({
+        name,
+        value: String(value ?? '')
+      }))
+    );
+
+    setEditingId(item.id);
+    setMessage('أنت الآن تعدّل بيانات: ' + item.material_name);
+
+    document.getElementById('inventory-form')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+  }
+
+  async function deleteMaterial(item) {
+    const confirmed = window.confirm(
+      'هل أنت متأكد من حذف الصنف "' +
+      item.material_name +
+      '"؟ لا يمكن التراجع عن هذا الحذف.'
+    );
+
+    if (!confirmed) return;
+
+    const { error } = await db
+      .from('raw_materials')
+      .delete()
+      .eq('id', item.id);
+
+    if (error) {
+      setMessage('تعذر الحذف: ' + error.message);
+    } else {
+      if (editingId === item.id) cancelEdit();
+      setMessage('تم حذف الصنف بنجاح');
+      await loadMaterials();
+    }
+  }
+
+  async function saveMaterial(e) {
     e.preventDefault();
     setSaving(true);
     setMessage('');
@@ -112,43 +174,53 @@ export default function App() {
       }
     });
 
-    const numericFields = [
-      'quantity', 'unit_price', 'min_quantity',
-      'length_mm', 'width_mm', 'height_mm',
-      'outer_diameter_mm', 'inner_diameter_mm',
-      'thickness_mm', 'weight_kg', 'load_capacity_kg'
-    ];
-
     const record = {
       material_name: form.name.trim(),
       category: form.category.trim() || 'غير مصنف',
       unit: form.unit.trim() || 'piece',
+      sku: form.sku || null,
       supplier_name: form.supplier_name || null,
       storage_location: form.storage_location || null,
       image_url: form.image_url || null,
       material_type: form.material_type || null,
       notes: form.notes || null,
-      sku: form.sku || null,
-      specifications,
+      specifications
     };
 
     numericFields.forEach(field => {
-      record[field] = form[field] === '' ? null : Number(form[field]);
+      record[field] = form[field] === ''
+        ? null
+        : Number(form[field]);
     });
 
-    const { error } = await db
-      .from('raw_materials')
-      .insert(record);
+    let result;
+
+    if (editingId !== null) {
+      result = await db
+        .from('raw_materials')
+        .update(record)
+        .eq('id', editingId);
+    } else {
+      result = await db
+        .from('raw_materials')
+        .insert(record);
+    }
 
     setSaving(false);
 
-    if (error) {
-      setMessage('حدث خطأ: ' + error.message);
+    if (result.error) {
+      setMessage('حدث خطأ: ' + result.error.message);
     } else {
+      const wasEditing = editingId !== null;
+
       setForm(emptyForm);
       setCustomSpecs([]);
-      setMessage('تمت إضافة القطعة بنجاح');
-      loadMaterials();
+      setEditingId(null);
+      setMessage(wasEditing
+        ? 'تم تعديل الصنف بنجاح'
+        : 'تمت إضافة القطعة بنجاح');
+
+      await loadMaterials();
     }
   }
 
@@ -198,16 +270,19 @@ export default function App() {
       </section>
 
       <section className="inventory">
-        <h2>إضافة قطعة جديدة للمخزون</h2>
+        <h2 id="inventory-form">
+          {editingId !== null ? 'تعديل بيانات الصنف' : 'إضافة قطعة جديدة للمخزون'}
+        </h2>
 
-        <form onSubmit={addMaterial}>
+        <form onSubmit={saveMaterial}>
           <h3>المعلومات الأساسية</h3>
-          <input placeholder="اسم القطعة (مثلاً: Cable 5mm)"
+
+          <input placeholder="اسم القطعة"
             value={form.name}
             onChange={e => updateField('name', e.target.value)}
             required />
 
-          <input placeholder="التصنيف (مثلاً: Cables / Weights / Pulleys)"
+          <input placeholder="التصنيف"
             value={form.category}
             onChange={e => updateField('category', e.target.value)} />
 
@@ -215,11 +290,12 @@ export default function App() {
             value={form.sku}
             onChange={e => updateField('sku', e.target.value)} />
 
-          <input placeholder="وحدة القياس (piece / meter / kg)"
+          <input placeholder="وحدة القياس"
             value={form.unit}
             onChange={e => updateField('unit', e.target.value)} />
 
           <h3>المقاسات والأبعاد الهندسية</h3>
+
           <div className="field-grid">
             {dimensions.map(([field, label]) => (
               <label key={field}>
@@ -233,28 +309,34 @@ export default function App() {
           </div>
 
           <h3>المواصفات الفنية</h3>
-          <input placeholder="نوع المادة الخام (Steel / Rubber / Plastic...)"
+
+          <input placeholder="نوع المادة الخام"
             value={form.material_type}
             onChange={e => updateField('material_type', e.target.value)} />
 
           <h3>مواصفات إضافية من اختيارك</h3>
+
           {customSpecs.map((item, index) => (
             <div className="custom-row" key={index}>
               <input placeholder="اسم المواصفة"
                 value={item.name}
                 onChange={e => updateCustomSpec(index, 'name', e.target.value)} />
+
               <input placeholder="القيمة"
                 value={item.value}
                 onChange={e => updateCustomSpec(index, 'value', e.target.value)} />
+
               <button type="button" className="remove"
                 onClick={() => removeCustomSpec(index)}>حذف</button>
             </div>
           ))}
+
           <button type="button" onClick={addCustomSpec}>
             + إضافة مواصفة جديدة
           </button>
 
           <h3>المخزون والشراء</h3>
+
           <div className="field-grid">
             <label>الكمية
               <input type="number" min="0" step="0.01"
@@ -262,11 +344,13 @@ export default function App() {
                 onChange={e => updateField('quantity', e.target.value)}
                 required />
             </label>
+
             <label>سعر الوحدة
               <input type="number" min="0" step="0.01"
                 value={form.unit_price}
                 onChange={e => updateField('unit_price', e.target.value)} />
             </label>
+
             <label>الحد الأدنى للمخزون
               <input type="number" min="0" step="0.01"
                 value={form.min_quantity}
@@ -282,7 +366,7 @@ export default function App() {
             value={form.storage_location}
             onChange={e => updateField('storage_location', e.target.value)} />
 
-          <input placeholder="رابط صورة القطعة (اختياري)"
+          <input placeholder="رابط صورة القطعة"
             value={form.image_url}
             onChange={e => updateField('image_url', e.target.value)} />
 
@@ -291,20 +375,39 @@ export default function App() {
             onChange={e => updateField('notes', e.target.value)} />
 
           <button disabled={saving}>
-            {saving ? 'جارٍ الحفظ...' : 'حفظ القطعة في المخزون'}
+            {saving ? 'جارٍ الحفظ...' :
+              editingId !== null ? 'حفظ التعديلات' : 'حفظ القطعة في المخزون'}
           </button>
+
+          {editingId !== null && (
+            <button type="button" className="remove" onClick={cancelEdit}>
+              إلغاء التعديل
+            </button>
+          )}
         </form>
 
         {message && <p className="message">{message}</p>}
 
         <h2>القطع المسجلة ({materials.length})</h2>
+
         {materials.map(item => (
           <article className="material" key={item.id}>
             <div>
               <b>{item.material_name}</b>
               <p>{item.category} · {item.sku || 'بدون SKU'}</p>
+              <span>{item.quantity} {item.unit}</span>
             </div>
-            <span>{item.quantity} {item.unit}</span>
+
+            <div className="item-actions">
+              <button type="button" onClick={() => startEdit(item)}>
+                ✏️ تعديل
+              </button>
+
+              <button type="button" className="remove"
+                onClick={() => deleteMaterial(item)}>
+                🗑️ حذف
+              </button>
+            </div>
           </article>
         ))}
       </section>
@@ -313,4 +416,3 @@ export default function App() {
     </main>
   );
 }
-
