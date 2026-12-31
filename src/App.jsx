@@ -45,6 +45,9 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('الكل');
+
   useEffect(() => {
     if (!db) return;
     db.auth.getSession().then(({ data }) => setSession(data.session));
@@ -224,6 +227,30 @@ export default function App() {
     }
   }
 
+  const categories = [
+    'الكل',
+    ...new Set(
+      materials
+        .map(item => item.category)
+        .filter(Boolean)
+    )
+  ];
+
+  const filteredMaterials = materials.filter(item => {
+    const search = searchTerm.trim().toLowerCase();
+
+    const matchesSearch = !search ||
+      (item.material_name || '').toLowerCase().includes(search) ||
+      (item.sku || '').toLowerCase().includes(search) ||
+      (item.category || '').toLowerCase().includes(search);
+
+    const matchesCategory =
+      categoryFilter === 'الكل' ||
+      item.category === categoryFilter;
+
+    return matchesSearch && matchesCategory;
+  });
+
   if (!db) {
     return <main className="screen">
       <h1>NEMER AI ENGINEERING</h1>
@@ -388,9 +415,25 @@ export default function App() {
 
         {message && <p className="message">{message}</p>}
 
-        <h2>القطع المسجلة ({materials.length})</h2>
+        <h2>المخزون والبحث ({filteredMaterials.length} من {materials.length})</h2>
 
-        {materials.map(item => (
+        <input
+          type="search"
+          placeholder="ابحث باسم القطعة أو SKU أو التصنيف..."
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+        />
+
+        <select
+          value={categoryFilter}
+          onChange={e => setCategoryFilter(e.target.value)}
+        >
+          {categories.map(category => (
+            <option key={category} value={category}>{category}</option>
+          ))}
+        </select>
+
+        {filteredMaterials.map(item => (
           <article className="material" key={item.id}>
             <div>
               <b>{item.material_name}</b>
@@ -410,6 +453,10 @@ export default function App() {
             </div>
           </article>
         ))}
+
+        {filteredMaterials.length === 0 && (
+          <p>لا توجد أصناف تطابق البحث.</p>
+        )}
       </section>
 
       <footer>NEMER AI ENGINEERING · PRIVATE</footer>
