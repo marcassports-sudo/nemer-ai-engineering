@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 
@@ -47,18 +48,38 @@ export default function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('الكل');
 
+  // NEMER AI
+  const [aiInput, setAiInput] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMessages, setAiMessages] = useState([
+    {
+      role: 'assistant',
+      content: 'مرحباً بك في NEMER AI ENGINEERING. أنا مساعدك الهندسي لتصميم وتطوير الأجهزة الرياضية. كيف يمكنني مساعدتك؟'
+    }
+  ]);
+
   useEffect(() => {
     if (!db) return;
-    db.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = db.auth.onAuthStateChange((_, s) => setSession(s));
+
+    db.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
+
+    const { data } = db.auth.onAuthStateChange((_, s) => {
+      setSession(s);
+    });
+
     return () => data.subscription.unsubscribe();
   }, []);
 
   async function login(e) {
     e.preventDefault();
+
     const { error } = await db.auth.signInWithPassword({
-      email, password
+      email,
+      password
     });
+
     setMessage(error ? error.message : '');
   }
 
@@ -81,7 +102,10 @@ export default function App() {
   }
 
   function addCustomSpec() {
-    setCustomSpecs(previous => [...previous, { name: '', value: '' }]);
+    setCustomSpecs(previous => [
+      ...previous,
+      { name: '', value: '' }
+    ]);
   }
 
   function updateCustomSpec(index, field, value) {
@@ -93,7 +117,9 @@ export default function App() {
   }
 
   function removeCustomSpec(index) {
-    setCustomSpecs(previous => previous.filter((_, i) => i !== index));
+    setCustomSpecs(previous =>
+      previous.filter((_, i) => i !== index)
+    );
   }
 
   function cancelEdit() {
@@ -170,6 +196,7 @@ export default function App() {
     setMessage('');
 
     const specifications = {};
+
     customSpecs.forEach(item => {
       if (item.name.trim()) {
         specifications[item.name.trim()] = item.value;
@@ -218,12 +245,123 @@ export default function App() {
       setForm(emptyForm);
       setCustomSpecs([]);
       setEditingId(null);
+
       setMessage(wasEditing
         ? 'تم تعديل الصنف بنجاح'
         : 'تمت إضافة القطعة بنجاح');
 
       await loadMaterials();
     }
+  }
+
+  // إرسال السؤال إلى NEMER AI
+  async function sendAIMessage(e) {
+    e.preventDefault();
+
+    const question = aiInput.trim();
+
+    if (!question || aiBusy) return;
+
+    const updatedMessages = [
+      ...aiMessages,
+      { role: 'user', content: question }
+    ];
+
+    setAiMessages(updatedMessages);
+    setAiInput('');
+    setAiBusy(true);
+
+    const inventoryContext = materials.map(item => ({
+      name: item.material_name,
+      category: item.category,
+      sku: item.sku,
+      quantity: item.quantity,
+      unit: item.unit,
+      dimensions: {
+        length_mm: item.length_mm,
+        width_mm: item.width_mm,
+        height_mm: item.height_mm,
+        outer_diameter_mm: item.outer_diameter_mm,
+        inner_diameter_mm: item.inner_diameter_mm,
+        thickness_mm: item.thickness_mm,
+        weight_kg: item.weight_kg,
+        load_capacity_kg: item.load_capacity_kg
+      },
+      material_type: item.material_type,
+      specifications: item.specifications
+    }));
+
+    const conversation = updatedMessages
+      .slice(-12)
+      .map(item =>
+        (item.role === 'user' ? 'المستخدم: ' : 'المساعد: ') +
+        item.content
+      )
+      .join('\n\n');
+
+    const fullMessage = `
+أنت NEMER AI ENGINEERING.
+أنت مساعد هندسي متخصص في تصميم وتصنيع الأجهزة الرياضية.
+
+سياق المخزون الحالي:
+${JSON.stringify(inventoryContext)}
+
+المحادثة:
+${conversation}
+
+أجب باللغة العربية الواضحة.
+كن دقيقاً ومنهجياً.
+لا تخترع قياسات أو نتائج اختبارات.
+ميّز بين الاقتراح الهندسي والتصميم المعتمد للتصنيع.
+لا تدّع أنك أنشأت ملف CAD أو نفذت تصميماً فعلياً ما لم يحدث ذلك.
+عند نقص المعلومات، اسأل المستخدم عنها.
+`;
+
+    try {
+      const { data, error } = await db.functions.invoke(
+        'nemer-ai-assistant',
+        {
+          body: { message: fullMessage }
+        }
+      );
+
+      if (error) throw error;
+
+      if (!data?.answer) {
+        throw new Error('لم يصل رد من المساعد الذكي');
+      }
+
+      setAiMessages(previous => [
+        ...previous,
+        {
+          role: 'assistant',
+          content: data.answer
+        }
+      ]);
+
+    } catch (error) {
+      console.error('NEMER AI error:', error);
+
+      setAiMessages(previous => [
+        ...previous,
+        {
+          role: 'assistant',
+          content: 'تعذر الاتصال بالمساعد الذكي. يرجى المحاولة مرة أخرى. تفاصيل الخطأ: ' +
+            (error.message || 'خطأ غير معروف')
+        }
+      ]);
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  function clearAIChat() {
+    setAiMessages([
+      {
+        role: 'assistant',
+        content: 'بدأنا محادثة جديدة. كيف يمكنني مساعدتك في التصميم والهندسة؟'
+      }
+    ]);
   }
 
   const categories = [
@@ -251,26 +389,43 @@ export default function App() {
   });
 
   if (!db) {
-    return <main className="screen">
-      <h1>NEMER AI ENGINEERING</h1>
-      <p>يرجى إعداد اتصال Supabase في إعدادات الاستضافة.</p>
-    </main>;
+    return (
+      <main className="screen">
+        <h1>NEMER AI ENGINEERING</h1>
+        <p>يرجى إعداد اتصال Supabase في إعدادات الاستضافة.</p>
+      </main>
+    );
   }
 
   if (!session) {
-    return <main className="screen">
-      <form className="login" onSubmit={login}>
-        <h1>NEMER <span>AI</span></h1>
-        <p>ENGINEERING WORKSPACE</p>
-        <h2>تسجيل الدخول</h2>
-        <input type="email" placeholder="البريد الإلكتروني"
-          value={email} onChange={e => setEmail(e.target.value)} required />
-        <input type="password" placeholder="كلمة المرور"
-          value={password} onChange={e => setPassword(e.target.value)} required />
-        <button>دخول</button>
-        {message && <p>{message}</p>}
-      </form>
-    </main>;
+    return (
+      <main className="screen">
+        <form className="login" onSubmit={login}>
+          <h1>NEMER <span>AI</span></h1>
+          <p>ENGINEERING WORKSPACE</p>
+          <h2>تسجيل الدخول</h2>
+
+          <input
+            type="email"
+            placeholder="البريد الإلكتروني"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            required
+          />
+
+          <input
+            type="password"
+            placeholder="كلمة المرور"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            required
+          />
+
+          <button>دخول</button>
+          {message && <p>{message}</p>}
+        </form>
+      </main>
+    );
   }
 
   return (
@@ -280,7 +435,10 @@ export default function App() {
           <h1>NEMER <span>AI</span></h1>
           <p>ENGINEERING WORKSPACE</p>
         </div>
-        <button onClick={() => db.auth.signOut()}>تسجيل الخروج</button>
+
+        <button onClick={() => db.auth.signOut()}>
+          تسجيل الخروج
+        </button>
       </header>
 
       <h2>لوحة التحكم</h2>
@@ -295,30 +453,175 @@ export default function App() {
         <article>💰<h3>Cost Analysis</h3><p>التكلفة</p></article>
       </section>
 
+      {/* NEMER AI CHAT */}
+      <section
+        className="ai-chat"
+        style={{
+          background: '#101923',
+          color: '#ffffff',
+          padding: '20px',
+          borderRadius: '14px',
+          margin: '25px 0',
+          border: '1px solid #344454'
+        }}
+      >
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '10px',
+          flexWrap: 'wrap'
+        }}>
+          <div>
+            <h2 style={{ margin: '0 0 5px' }}>
+              🧠 NEMER AI ENGINEERING
+            </h2>
+            <p style={{ margin: 0, color: '#aab8c5' }}>
+              مساعدك الهندسي الذكي
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={clearAIChat}
+            style={{
+              padding: '9px 12px',
+              cursor: 'pointer'
+            }}
+          >
+            محادثة جديدة
+          </button>
+        </div>
+
+        <div
+          style={{
+            background: '#172431',
+            borderRadius: '10px',
+            padding: '12px',
+            marginTop: '18px',
+            minHeight: '180px',
+            maxHeight: '420px',
+            overflowY: 'auto'
+          }}
+        >
+          {aiMessages.map((item, index) => (
+            <div
+              key={index}
+              style={{
+                display: 'flex',
+                justifyContent: item.role === 'user'
+                  ? 'flex-start'
+                  : 'flex-end',
+                marginBottom: '12px'
+              }}
+            >
+              <div
+                style={{
+                  maxWidth: '90%',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  background: item.role === 'user'
+                    ? '#254b6b'
+                    : '#26343f',
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'anywhere',
+                  lineHeight: '1.7',
+                  direction: 'rtl',
+                  textAlign: 'right'
+                }}
+              >
+                <b style={{ display: 'block', marginBottom: '5px' }}>
+                  {item.role === 'user' ? 'أنت' : 'NEMER AI'}
+                </b>
+                {item.content}
+              </div>
+            </div>
+          ))}
+
+          {aiBusy && (
+            <p style={{ color: '#b8c6d3', direction: 'rtl' }}>
+              NEMER AI يفكر الآن...
+            </p>
+          )}
+        </div>
+
+        <form
+          onSubmit={sendAIMessage}
+          style={{
+            display: 'flex',
+            gap: '8px',
+            marginTop: '12px',
+            alignItems: 'stretch'
+          }}
+        >
+          <input
+            type="text"
+            value={aiInput}
+            onChange={e => setAiInput(e.target.value)}
+            placeholder="اكتب سؤالك الهندسي هنا..."
+            disabled={aiBusy}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              padding: '14px',
+              borderRadius: '9px',
+              border: '1px solid #526477',
+              background: '#ffffff',
+              color: '#111111',
+              fontSize: '16px'
+            }}
+          />
+
+          <button
+            type="submit"
+            disabled={aiBusy || !aiInput.trim()}
+            style={{
+              padding: '12px 18px',
+              borderRadius: '9px',
+              cursor: 'pointer',
+              fontWeight: 'bold'
+            }}
+          >
+            {aiBusy ? '...' : 'إرسال'}
+          </button>
+        </form>
+      </section>
+
+      {/* INVENTORY */}
       <section className="inventory">
         <h2 id="inventory-form">
-          {editingId !== null ? 'تعديل بيانات الصنف' : 'إضافة قطعة جديدة للمخزون'}
+          {editingId !== null
+            ? 'تعديل بيانات الصنف'
+            : 'إضافة قطعة جديدة للمخزون'}
         </h2>
 
         <form onSubmit={saveMaterial}>
           <h3>المعلومات الأساسية</h3>
 
-          <input placeholder="اسم القطعة"
+          <input
+            placeholder="اسم القطعة"
             value={form.name}
             onChange={e => updateField('name', e.target.value)}
-            required />
+            required
+          />
 
-          <input placeholder="التصنيف"
+          <input
+            placeholder="التصنيف"
             value={form.category}
-            onChange={e => updateField('category', e.target.value)} />
+            onChange={e => updateField('category', e.target.value)}
+          />
 
-          <input placeholder="رقم القطعة الداخلي SKU"
+          <input
+            placeholder="رقم القطعة الداخلي SKU"
             value={form.sku}
-            onChange={e => updateField('sku', e.target.value)} />
+            onChange={e => updateField('sku', e.target.value)}
+          />
 
-          <input placeholder="وحدة القياس"
+          <input
+            placeholder="وحدة القياس"
             value={form.unit}
-            onChange={e => updateField('unit', e.target.value)} />
+            onChange={e => updateField('unit', e.target.value)}
+          />
 
           <h3>المقاسات والأبعاد الهندسية</h3>
 
@@ -326,34 +629,53 @@ export default function App() {
             {dimensions.map(([field, label]) => (
               <label key={field}>
                 {label}
-                <input type="number" step="0.001" min="0"
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
                   placeholder={label}
                   value={form[field]}
-                  onChange={e => updateField(field, e.target.value)} />
+                  onChange={e => updateField(field, e.target.value)}
+                />
               </label>
             ))}
           </div>
 
           <h3>المواصفات الفنية</h3>
 
-          <input placeholder="نوع المادة الخام"
+          <input
+            placeholder="نوع المادة الخام"
             value={form.material_type}
-            onChange={e => updateField('material_type', e.target.value)} />
+            onChange={e => updateField('material_type', e.target.value)}
+          />
 
           <h3>مواصفات إضافية من اختيارك</h3>
 
           {customSpecs.map((item, index) => (
             <div className="custom-row" key={index}>
-              <input placeholder="اسم المواصفة"
+              <input
+                placeholder="اسم المواصفة"
                 value={item.name}
-                onChange={e => updateCustomSpec(index, 'name', e.target.value)} />
+                onChange={e =>
+                  updateCustomSpec(index, 'name', e.target.value)
+                }
+              />
 
-              <input placeholder="القيمة"
+              <input
+                placeholder="القيمة"
                 value={item.value}
-                onChange={e => updateCustomSpec(index, 'value', e.target.value)} />
+                onChange={e =>
+                  updateCustomSpec(index, 'value', e.target.value)
+                }
+              />
 
-              <button type="button" className="remove"
-                onClick={() => removeCustomSpec(index)}>حذف</button>
+              <button
+                type="button"
+                className="remove"
+                onClick={() => removeCustomSpec(index)}
+              >
+                حذف
+              </button>
             </div>
           ))}
 
@@ -364,49 +686,79 @@ export default function App() {
           <h3>المخزون والشراء</h3>
 
           <div className="field-grid">
-            <label>الكمية
-              <input type="number" min="0" step="0.01"
+            <label>
+              الكمية
+              <input
+                type="number"
+                min="0"
+                step="0.01"
                 value={form.quantity}
                 onChange={e => updateField('quantity', e.target.value)}
-                required />
+                required
+              />
             </label>
 
-            <label>سعر الوحدة
-              <input type="number" min="0" step="0.01"
+            <label>
+              سعر الوحدة
+              <input
+                type="number"
+                min="0"
+                step="0.01"
                 value={form.unit_price}
-                onChange={e => updateField('unit_price', e.target.value)} />
+                onChange={e => updateField('unit_price', e.target.value)}
+              />
             </label>
 
-            <label>الحد الأدنى للمخزون
-              <input type="number" min="0" step="0.01"
+            <label>
+              الحد الأدنى للمخزون
+              <input
+                type="number"
+                min="0"
+                step="0.01"
                 value={form.min_quantity}
-                onChange={e => updateField('min_quantity', e.target.value)} />
+                onChange={e => updateField('min_quantity', e.target.value)}
+              />
             </label>
           </div>
 
-          <input placeholder="اسم المورد"
+          <input
+            placeholder="اسم المورد"
             value={form.supplier_name}
-            onChange={e => updateField('supplier_name', e.target.value)} />
+            onChange={e => updateField('supplier_name', e.target.value)}
+          />
 
-          <input placeholder="موقع التخزين"
+          <input
+            placeholder="موقع التخزين"
             value={form.storage_location}
-            onChange={e => updateField('storage_location', e.target.value)} />
+            onChange={e => updateField('storage_location', e.target.value)}
+          />
 
-          <input placeholder="رابط صورة القطعة"
+          <input
+            placeholder="رابط صورة القطعة"
             value={form.image_url}
-            onChange={e => updateField('image_url', e.target.value)} />
+            onChange={e => updateField('image_url', e.target.value)}
+          />
 
-          <textarea placeholder="ملاحظات إضافية"
+          <textarea
+            placeholder="ملاحظات إضافية"
             value={form.notes}
-            onChange={e => updateField('notes', e.target.value)} />
+            onChange={e => updateField('notes', e.target.value)}
+          />
 
           <button disabled={saving}>
-            {saving ? 'جارٍ الحفظ...' :
-              editingId !== null ? 'حفظ التعديلات' : 'حفظ القطعة في المخزون'}
+            {saving
+              ? 'جارٍ الحفظ...'
+              : editingId !== null
+                ? 'حفظ التعديلات'
+                : 'حفظ القطعة في المخزون'}
           </button>
 
           {editingId !== null && (
-            <button type="button" className="remove" onClick={cancelEdit}>
+            <button
+              type="button"
+              className="remove"
+              onClick={cancelEdit}
+            >
               إلغاء التعديل
             </button>
           )}
@@ -414,7 +766,9 @@ export default function App() {
 
         {message && <p className="message">{message}</p>}
 
-        <h2>المخزون والبحث ({filteredMaterials.length} من {materials.length})</h2>
+        <h2>
+          المخزون والبحث ({filteredMaterials.length} من {materials.length})
+        </h2>
 
         <input
           type="search"
@@ -428,7 +782,9 @@ export default function App() {
           onChange={e => setCategoryFilter(e.target.value)}
         >
           {categories.map(category => (
-            <option key={category} value={category}>{category}</option>
+            <option key={category} value={category}>
+              {category}
+            </option>
           ))}
         </select>
 
@@ -441,12 +797,18 @@ export default function App() {
             </div>
 
             <div className="item-actions">
-              <button type="button" onClick={() => startEdit(item)}>
+              <button
+                type="button"
+                onClick={() => startEdit(item)}
+              >
                 ✏️ تعديل
               </button>
 
-              <button type="button" className="remove"
-                onClick={() => deleteMaterial(item)}>
+              <button
+                type="button"
+                className="remove"
+                onClick={() => deleteMaterial(item)}
+              >
                 🗑️ حذف
               </button>
             </div>
