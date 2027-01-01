@@ -57,7 +57,6 @@ export default function App() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('الكل');
-
   const [activePage, setActivePage] = useState('home');
 
   const [aiInput, setAiInput] = useState('');
@@ -68,6 +67,10 @@ export default function App() {
       content: 'مرحباً بك في NEMER AI ENGINEERING. أنا مساعدك الهندسي. كيف يمكنني مساعدتك؟'
     }
   ]);
+
+  // CAD Studio
+  const [cadFileName, setCadFileName] = useState('NEMER_New_Drawing');
+  const [cadMessage, setCadMessage] = useState('');
 
   useEffect(() => {
     if (!db) return;
@@ -371,6 +374,62 @@ ${conversation}
     ]);
   }
 
+  // إنشاء ملف DXF فارغ بصيغة AutoCAD R12
+  function createBlankDXF() {
+    const cleanName = cadFileName
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .replace(/^_+|_+$/g, '');
+
+    if (!cleanName) {
+      setCadMessage('يرجى كتابة اسم صالح للملف.');
+      return;
+    }
+
+    const dxfContent = [
+      '0',
+      'SECTION',
+      '2',
+      'HEADER',
+      '9',
+      '$ACADVER',
+      '1',
+      'AC1009',
+      '0',
+      'ENDSEC',
+      '0',
+      'SECTION',
+      '2',
+      'ENTITIES',
+      '0',
+      'ENDSEC',
+      '0',
+      'EOF'
+    ].join('\r\n');
+
+    const blob = new Blob(
+      [dxfContent],
+      { type: 'application/dxf;charset=utf-8' }
+    );
+
+    const fileURL = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = fileURL;
+    link.download = cleanName + '.dxf';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(fileURL), 2000);
+
+    setCadMessage(
+      'تم تجهيز ملف DXF فارغ باسم ' +
+      cleanName +
+      '.dxf. ابحث عنه في تطبيق الملفات على جهازك.'
+    );
+  }
+
   function navigate(page) {
     setActivePage(page);
     setMessage('');
@@ -460,7 +519,6 @@ ${conversation}
         </button>
       </header>
 
-      {/* MAIN NAVIGATION */}
       <nav style={{
         display: 'flex',
         gap: '8px',
@@ -880,8 +938,100 @@ ${conversation}
         </section>
       )}
 
+      {/* CAD STUDIO */}
+      {activePage === 'cad' && (
+        <section style={{
+          padding: '22px',
+          marginTop: '20px',
+          border: '1px solid #344454',
+          borderRadius: '14px',
+          background: '#101923',
+          color: '#ffffff'
+        }}>
+          <h2>📐 CAD Studio</h2>
+
+          <p style={{ color: '#aab8c5' }}>
+            مساحة إدارة ملفات التصميم الهندسي في NEMER AI ENGINEERING.
+          </p>
+
+          <div style={{
+            marginTop: '22px',
+            padding: '18px',
+            border: '1px solid #344454',
+            borderRadius: '12px',
+            background: '#172431'
+          }}>
+            <h3>إنشاء ملف CAD جديد</h3>
+
+            <p>
+              أنشئ ملف DXF فارغاً كبداية للعمل على الرسومات الهندسية.
+            </p>
+
+            <label style={{ display: 'block', marginBottom: '8px' }}>
+              اسم الملف
+            </label>
+
+            <input
+              type="text"
+              value={cadFileName}
+              onChange={e => setCadFileName(e.target.value)}
+              placeholder="اسم الملف"
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '13px',
+                borderRadius: '8px',
+                marginBottom: '12px'
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={createBlankDXF}
+              style={{
+                padding: '13px 18px',
+                borderRadius: '9px',
+                cursor: 'pointer'
+              }}
+            >
+              إنشاء وتنزيل ملف DXF
+            </button>
+
+            {cadMessage && (
+              <p style={{
+                marginTop: '15px',
+                lineHeight: '1.7',
+                overflowWrap: 'anywhere'
+              }}>
+                {cadMessage}
+              </p>
+            )}
+          </div>
+
+          <div style={{
+            marginTop: '20px',
+            padding: '18px',
+            border: '1px solid #344454',
+            borderRadius: '12px'
+          }}>
+            <h3>التكامل مع AutoCAD</h3>
+            <p>صيغة الملفات الأولية: DXF</p>
+            <p>برنامج العمل الحالي: AutoCAD Mobile</p>
+            <p>الحالة: تجهيز أولي لإنشاء الملفات.</p>
+          </div>
+
+          <p style={{
+            color: '#aab8c5',
+            marginTop: '18px',
+            lineHeight: '1.7'
+          }}>
+            ملاحظة: الملف الحالي فارغ، ولا يحتوي على تصميم جهاز أو أبعاد تصنيع.
+          </p>
+        </section>
+      )}
+
       {/* FUTURE MODULES */}
-      {['cad', 'biomechanics', 'manufacturing', 'cost'].includes(activePage) && (
+      {['biomechanics', 'manufacturing', 'cost'].includes(activePage) && (
         <section style={{
           padding: '25px',
           marginTop: '20px',
@@ -896,10 +1046,6 @@ ${conversation}
           <p>
             هذا القسم قيد التطوير ضمن منظومة NEMER AI ENGINEERING.
           </p>
-
-          {activePage === 'cad' && (
-            <p>سيتم تجهيز أدوات التعامل مع ملفات AutoCAD وDXF في هذه الصفحة.</p>
-          )}
 
           {activePage === 'biomechanics' && (
             <p>سيتم تجهيز مختبر تحليل الحركة والبايوميكانيك مستقبلاً.</p>
