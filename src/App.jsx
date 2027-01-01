@@ -34,6 +34,16 @@ const numericFields = [
   'thickness_mm', 'weight_kg', 'load_capacity_kg'
 ];
 
+const modules = [
+  { id: 'home', icon: '🏠', title: 'Dashboard', subtitle: 'الرئيسية' },
+  { id: 'inventory', icon: '📦', title: 'Inventory', subtitle: 'إدارة المخزون' },
+  { id: 'ai', icon: '🧠', title: 'AI Engineering', subtitle: 'المساعد الهندسي' },
+  { id: 'cad', icon: '📐', title: 'CAD Studio', subtitle: 'التصميم الهندسي' },
+  { id: 'biomechanics', icon: '⚙️', title: 'Biomechanics', subtitle: 'تحليل الحركة' },
+  { id: 'manufacturing', icon: '🏭', title: 'Manufacturing', subtitle: 'التصنيع' },
+  { id: 'cost', icon: '💰', title: 'Cost Analysis', subtitle: 'تحليل التكاليف' }
+];
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
@@ -48,13 +58,14 @@ export default function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('الكل');
 
-  // NEMER AI
+  const [activePage, setActivePage] = useState('home');
+
   const [aiInput, setAiInput] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMessages, setAiMessages] = useState([
     {
       role: 'assistant',
-      content: 'مرحباً بك في NEMER AI ENGINEERING. أنا مساعدك الهندسي لتصميم وتطوير الأجهزة الرياضية. كيف يمكنني مساعدتك؟'
+      content: 'مرحباً بك في NEMER AI ENGINEERING. أنا مساعدك الهندسي. كيف يمكنني مساعدتك؟'
     }
   ]);
 
@@ -254,7 +265,6 @@ export default function App() {
     }
   }
 
-  // إرسال السؤال إلى NEMER AI
   async function sendAIMessage(e) {
     e.preventDefault();
 
@@ -333,10 +343,7 @@ ${conversation}
 
       setAiMessages(previous => [
         ...previous,
-        {
-          role: 'assistant',
-          content: data.answer
-        }
+        { role: 'assistant', content: data.answer }
       ]);
 
     } catch (error) {
@@ -362,6 +369,11 @@ ${conversation}
         content: 'بدأنا محادثة جديدة. كيف يمكنني مساعدتك في التصميم والهندسة؟'
       }
     ]);
+  }
+
+  function navigate(page) {
+    setActivePage(page);
+    setMessage('');
   }
 
   const categories = [
@@ -430,7 +442,14 @@ ${conversation}
 
   return (
     <main className="dashboard">
-      <header>
+
+      <header style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '12px'
+      }}>
         <div>
           <h1>NEMER <span>AI</span></h1>
           <p>ENGINEERING WORKSPACE</p>
@@ -441,60 +460,342 @@ ${conversation}
         </button>
       </header>
 
-      <h2>لوحة التحكم</h2>
-      <p>مركز التصميم والهندسة والتصنيع</p>
-
-      <section className="modules">
-        <article>📦<h3>Raw Materials</h3><p>المخزون</p></article>
-        <article>🧠<h3>AI Design Studio</h3><p>ابتكار الأجهزة</p></article>
-        <article>📐<h3>3D CAD</h3><p>التصميم ثلاثي الأبعاد</p></article>
-        <article>⚙️<h3>Biomechanics</h3><p>تحليل الحركة</p></article>
-        <article>🏭<h3>Manufacturing</h3><p>التصنيع</p></article>
-        <article>💰<h3>Cost Analysis</h3><p>التكلفة</p></article>
-      </section>
-
-      {/* NEMER AI CHAT */}
-      <section
-        className="ai-chat"
-        style={{
-          background: '#101923',
-          color: '#ffffff',
-          padding: '20px',
-          borderRadius: '14px',
-          margin: '25px 0',
-          border: '1px solid #344454'
-        }}
-      >
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '10px',
-          flexWrap: 'wrap'
-        }}>
-          <div>
-            <h2 style={{ margin: '0 0 5px' }}>
-              🧠 NEMER AI ENGINEERING
-            </h2>
-            <p style={{ margin: 0, color: '#aab8c5' }}>
-              مساعدك الهندسي الذكي
-            </p>
-          </div>
-
+      {/* MAIN NAVIGATION */}
+      <nav style={{
+        display: 'flex',
+        gap: '8px',
+        overflowX: 'auto',
+        padding: '12px 0',
+        margin: '15px 0',
+        borderBottom: '1px solid #344454'
+      }}>
+        {modules.map(module => (
           <button
+            key={module.id}
             type="button"
-            onClick={clearAIChat}
+            onClick={() => navigate(module.id)}
             style={{
-              padding: '9px 12px',
-              cursor: 'pointer'
+              flexShrink: 0,
+              padding: '11px 15px',
+              borderRadius: '9px',
+              border: '1px solid #344454',
+              background: activePage === module.id
+                ? '#254b6b'
+                : '#172431',
+              color: '#ffffff',
+              cursor: 'pointer',
+              fontWeight: activePage === module.id
+                ? 'bold'
+                : 'normal'
             }}
           >
+            {module.icon} {module.subtitle}
+          </button>
+        ))}
+      </nav>
+
+      {/* HOME PAGE */}
+      {activePage === 'home' && (
+        <section>
+          <h2>لوحة التحكم الرئيسية</h2>
+          <p>مرحباً بك في NEMER AI ENGINEERING</p>
+
+          <div className="modules">
+            {modules.filter(m => m.id !== 'home').map(module => (
+              <article
+                key={module.id}
+                onClick={() => navigate(module.id)}
+                style={{
+                  cursor: 'pointer',
+                  padding: '20px',
+                  border: '1px solid #344454',
+                  borderRadius: '12px'
+                }}
+              >
+                <div style={{ fontSize: '30px' }}>
+                  {module.icon}
+                </div>
+                <h3>{module.title}</h3>
+                <p>{module.subtitle}</p>
+              </article>
+            ))}
+          </div>
+
+          <section style={{
+            marginTop: '25px',
+            padding: '18px',
+            borderRadius: '12px',
+            background: '#172431',
+            color: '#ffffff'
+          }}>
+            <h3>حالة النظام</h3>
+            <p>المخزون: {materials.length} صنف</p>
+            <p>المساعد الذكي: متصل عبر Supabase Edge Function</p>
+          </section>
+        </section>
+      )}
+
+      {/* INVENTORY PAGE */}
+      {activePage === 'inventory' && (
+        <section className="inventory">
+          <h2>📦 إدارة المخزون</h2>
+          <p>إدارة المواد الخام والقطع والمواصفات الهندسية.</p>
+
+          <h2 id="inventory-form">
+            {editingId !== null
+              ? 'تعديل بيانات الصنف'
+              : 'إضافة قطعة جديدة للمخزون'}
+          </h2>
+
+          <form onSubmit={saveMaterial}>
+            <h3>المعلومات الأساسية</h3>
+
+            <input
+              placeholder="اسم القطعة"
+              value={form.name}
+              onChange={e => updateField('name', e.target.value)}
+              required
+            />
+
+            <input
+              placeholder="التصنيف"
+              value={form.category}
+              onChange={e => updateField('category', e.target.value)}
+            />
+
+            <input
+              placeholder="رقم القطعة الداخلي SKU"
+              value={form.sku}
+              onChange={e => updateField('sku', e.target.value)}
+            />
+
+            <input
+              placeholder="وحدة القياس"
+              value={form.unit}
+              onChange={e => updateField('unit', e.target.value)}
+            />
+
+            <h3>المقاسات والأبعاد الهندسية</h3>
+
+            <div className="field-grid">
+              {dimensions.map(([field, label]) => (
+                <label key={field}>
+                  {label}
+                  <input
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    placeholder={label}
+                    value={form[field]}
+                    onChange={e => updateField(field, e.target.value)}
+                  />
+                </label>
+              ))}
+            </div>
+
+            <h3>المواصفات الفنية</h3>
+
+            <input
+              placeholder="نوع المادة الخام"
+              value={form.material_type}
+              onChange={e => updateField('material_type', e.target.value)}
+            />
+
+            <h3>مواصفات إضافية من اختيارك</h3>
+
+            {customSpecs.map((item, index) => (
+              <div className="custom-row" key={index}>
+                <input
+                  placeholder="اسم المواصفة"
+                  value={item.name}
+                  onChange={e =>
+                    updateCustomSpec(index, 'name', e.target.value)
+                  }
+                />
+
+                <input
+                  placeholder="القيمة"
+                  value={item.value}
+                  onChange={e =>
+                    updateCustomSpec(index, 'value', e.target.value)
+                  }
+                />
+
+                <button
+                  type="button"
+                  className="remove"
+                  onClick={() => removeCustomSpec(index)}
+                >
+                  حذف
+                </button>
+              </div>
+            ))}
+
+            <button type="button" onClick={addCustomSpec}>
+              + إضافة مواصفة جديدة
+            </button>
+
+            <h3>المخزون والشراء</h3>
+
+            <div className="field-grid">
+              <label>
+                الكمية
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.quantity}
+                  onChange={e => updateField('quantity', e.target.value)}
+                  required
+                />
+              </label>
+
+              <label>
+                سعر الوحدة
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.unit_price}
+                  onChange={e => updateField('unit_price', e.target.value)}
+                />
+              </label>
+
+              <label>
+                الحد الأدنى للمخزون
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.min_quantity}
+                  onChange={e => updateField('min_quantity', e.target.value)}
+                />
+              </label>
+            </div>
+
+            <input
+              placeholder="اسم المورد"
+              value={form.supplier_name}
+              onChange={e => updateField('supplier_name', e.target.value)}
+            />
+
+            <input
+              placeholder="موقع التخزين"
+              value={form.storage_location}
+              onChange={e => updateField('storage_location', e.target.value)}
+            />
+
+            <input
+              placeholder="رابط صورة القطعة"
+              value={form.image_url}
+              onChange={e => updateField('image_url', e.target.value)}
+            />
+
+            <textarea
+              placeholder="ملاحظات إضافية"
+              value={form.notes}
+              onChange={e => updateField('notes', e.target.value)}
+            />
+
+            <button disabled={saving}>
+              {saving
+                ? 'جارٍ الحفظ...'
+                : editingId !== null
+                  ? 'حفظ التعديلات'
+                  : 'حفظ القطعة في المخزون'}
+            </button>
+
+            {editingId !== null && (
+              <button
+                type="button"
+                className="remove"
+                onClick={cancelEdit}
+              >
+                إلغاء التعديل
+              </button>
+            )}
+          </form>
+
+          {message && <p className="message">{message}</p>}
+
+          <h2>
+            المخزون والبحث ({filteredMaterials.length} من {materials.length})
+          </h2>
+
+          <input
+            type="search"
+            placeholder="ابحث باسم القطعة أو SKU أو التصنيف..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
+
+          <select
+            value={categoryFilter}
+            onChange={e => setCategoryFilter(e.target.value)}
+          >
+            {categories.map(category => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+
+          {filteredMaterials.map(item => (
+            <article className="material" key={item.id}>
+              <div>
+                <b>{item.material_name}</b>
+                <p>{item.category} · {item.sku || 'بدون SKU'}</p>
+                <span>{item.quantity} {item.unit}</span>
+              </div>
+
+              <div className="item-actions">
+                <button
+                  type="button"
+                  onClick={() => startEdit(item)}
+                >
+                  ✏️ تعديل
+                </button>
+
+                <button
+                  type="button"
+                  className="remove"
+                  onClick={() => deleteMaterial(item)}
+                >
+                  🗑️ حذف
+                </button>
+              </div>
+            </article>
+          ))}
+
+          {filteredMaterials.length === 0 && (
+            <p>لا توجد أصناف تطابق البحث.</p>
+          )}
+        </section>
+      )}
+
+      {/* AI ENGINEERING PAGE */}
+      {activePage === 'ai' && (
+        <section
+          className="ai-chat"
+          style={{
+            background: '#101923',
+            color: '#ffffff',
+            padding: '20px',
+            borderRadius: '14px',
+            margin: '20px 0',
+            border: '1px solid #344454'
+          }}
+        >
+          <h2>🧠 NEMER AI ENGINEERING</h2>
+          <p style={{ color: '#aab8c5' }}>
+            مساعدك الهندسي الذكي
+          </p>
+
+          <button type="button" onClick={clearAIChat}>
             محادثة جديدة
           </button>
-        </div>
 
-        <div
-          style={{
+          <div style={{
             background: '#172431',
             borderRadius: '10px',
             padding: '12px',
@@ -502,21 +803,19 @@ ${conversation}
             minHeight: '180px',
             maxHeight: '420px',
             overflowY: 'auto'
-          }}
-        >
-          {aiMessages.map((item, index) => (
-            <div
-              key={index}
-              style={{
-                display: 'flex',
-                justifyContent: item.role === 'user'
-                  ? 'flex-start'
-                  : 'flex-end',
-                marginBottom: '12px'
-              }}
-            >
+          }}>
+            {aiMessages.map((item, index) => (
               <div
+                key={index}
                 style={{
+                  display: 'flex',
+                  justifyContent: item.role === 'user'
+                    ? 'flex-start'
+                    : 'flex-end',
+                  marginBottom: '12px'
+                }}
+              >
+                <div style={{
                   maxWidth: '90%',
                   padding: '12px',
                   borderRadius: '10px',
@@ -528,299 +827,98 @@ ${conversation}
                   lineHeight: '1.7',
                   direction: 'rtl',
                   textAlign: 'right'
-                }}
-              >
-                <b style={{ display: 'block', marginBottom: '5px' }}>
-                  {item.role === 'user' ? 'أنت' : 'NEMER AI'}
-                </b>
-                {item.content}
+                }}>
+                  <b style={{ display: 'block', marginBottom: '5px' }}>
+                    {item.role === 'user' ? 'أنت' : 'NEMER AI'}
+                  </b>
+                  {item.content}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
 
-          {aiBusy && (
-            <p style={{ color: '#b8c6d3', direction: 'rtl' }}>
-              NEMER AI يفكر الآن...
-            </p>
-          )}
-        </div>
+            {aiBusy && (
+              <p style={{ color: '#b8c6d3', direction: 'rtl' }}>
+                NEMER AI يفكر الآن...
+              </p>
+            )}
+          </div>
 
-        <form
-          onSubmit={sendAIMessage}
-          style={{
-            display: 'flex',
-            gap: '8px',
-            marginTop: '12px',
-            alignItems: 'stretch'
-          }}
-        >
-          <input
-            type="text"
-            value={aiInput}
-            onChange={e => setAiInput(e.target.value)}
-            placeholder="اكتب سؤالك الهندسي هنا..."
-            disabled={aiBusy}
+          <form
+            onSubmit={sendAIMessage}
             style={{
-              flex: 1,
-              minWidth: 0,
-              padding: '14px',
-              borderRadius: '9px',
-              border: '1px solid #526477',
-              background: '#ffffff',
-              color: '#111111',
-              fontSize: '16px'
-            }}
-          />
-
-          <button
-            type="submit"
-            disabled={aiBusy || !aiInput.trim()}
-            style={{
-              padding: '12px 18px',
-              borderRadius: '9px',
-              cursor: 'pointer',
-              fontWeight: 'bold'
+              display: 'flex',
+              gap: '8px',
+              marginTop: '12px',
+              alignItems: 'stretch'
             }}
           >
-            {aiBusy ? '...' : 'إرسال'}
-          </button>
-        </form>
-      </section>
+            <input
+              type="text"
+              value={aiInput}
+              onChange={e => setAiInput(e.target.value)}
+              placeholder="اكتب سؤالك الهندسي هنا..."
+              disabled={aiBusy}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '14px',
+                borderRadius: '9px',
+                border: '1px solid #526477',
+                background: '#ffffff',
+                color: '#111111',
+                fontSize: '16px'
+              }}
+            />
 
-      {/* INVENTORY */}
-      <section className="inventory">
-        <h2 id="inventory-form">
-          {editingId !== null
-            ? 'تعديل بيانات الصنف'
-            : 'إضافة قطعة جديدة للمخزون'}
-        </h2>
-
-        <form onSubmit={saveMaterial}>
-          <h3>المعلومات الأساسية</h3>
-
-          <input
-            placeholder="اسم القطعة"
-            value={form.name}
-            onChange={e => updateField('name', e.target.value)}
-            required
-          />
-
-          <input
-            placeholder="التصنيف"
-            value={form.category}
-            onChange={e => updateField('category', e.target.value)}
-          />
-
-          <input
-            placeholder="رقم القطعة الداخلي SKU"
-            value={form.sku}
-            onChange={e => updateField('sku', e.target.value)}
-          />
-
-          <input
-            placeholder="وحدة القياس"
-            value={form.unit}
-            onChange={e => updateField('unit', e.target.value)}
-          />
-
-          <h3>المقاسات والأبعاد الهندسية</h3>
-
-          <div className="field-grid">
-            {dimensions.map(([field, label]) => (
-              <label key={field}>
-                {label}
-                <input
-                  type="number"
-                  step="0.001"
-                  min="0"
-                  placeholder={label}
-                  value={form[field]}
-                  onChange={e => updateField(field, e.target.value)}
-                />
-              </label>
-            ))}
-          </div>
-
-          <h3>المواصفات الفنية</h3>
-
-          <input
-            placeholder="نوع المادة الخام"
-            value={form.material_type}
-            onChange={e => updateField('material_type', e.target.value)}
-          />
-
-          <h3>مواصفات إضافية من اختيارك</h3>
-
-          {customSpecs.map((item, index) => (
-            <div className="custom-row" key={index}>
-              <input
-                placeholder="اسم المواصفة"
-                value={item.name}
-                onChange={e =>
-                  updateCustomSpec(index, 'name', e.target.value)
-                }
-              />
-
-              <input
-                placeholder="القيمة"
-                value={item.value}
-                onChange={e =>
-                  updateCustomSpec(index, 'value', e.target.value)
-                }
-              />
-
-              <button
-                type="button"
-                className="remove"
-                onClick={() => removeCustomSpec(index)}
-              >
-                حذف
-              </button>
-            </div>
-          ))}
-
-          <button type="button" onClick={addCustomSpec}>
-            + إضافة مواصفة جديدة
-          </button>
-
-          <h3>المخزون والشراء</h3>
-
-          <div className="field-grid">
-            <label>
-              الكمية
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.quantity}
-                onChange={e => updateField('quantity', e.target.value)}
-                required
-              />
-            </label>
-
-            <label>
-              سعر الوحدة
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.unit_price}
-                onChange={e => updateField('unit_price', e.target.value)}
-              />
-            </label>
-
-            <label>
-              الحد الأدنى للمخزون
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.min_quantity}
-                onChange={e => updateField('min_quantity', e.target.value)}
-              />
-            </label>
-          </div>
-
-          <input
-            placeholder="اسم المورد"
-            value={form.supplier_name}
-            onChange={e => updateField('supplier_name', e.target.value)}
-          />
-
-          <input
-            placeholder="موقع التخزين"
-            value={form.storage_location}
-            onChange={e => updateField('storage_location', e.target.value)}
-          />
-
-          <input
-            placeholder="رابط صورة القطعة"
-            value={form.image_url}
-            onChange={e => updateField('image_url', e.target.value)}
-          />
-
-          <textarea
-            placeholder="ملاحظات إضافية"
-            value={form.notes}
-            onChange={e => updateField('notes', e.target.value)}
-          />
-
-          <button disabled={saving}>
-            {saving
-              ? 'جارٍ الحفظ...'
-              : editingId !== null
-                ? 'حفظ التعديلات'
-                : 'حفظ القطعة في المخزون'}
-          </button>
-
-          {editingId !== null && (
             <button
-              type="button"
-              className="remove"
-              onClick={cancelEdit}
+              type="submit"
+              disabled={aiBusy || !aiInput.trim()}
             >
-              إلغاء التعديل
+              {aiBusy ? '...' : 'إرسال'}
             </button>
+          </form>
+        </section>
+      )}
+
+      {/* FUTURE MODULES */}
+      {['cad', 'biomechanics', 'manufacturing', 'cost'].includes(activePage) && (
+        <section style={{
+          padding: '25px',
+          marginTop: '20px',
+          border: '1px solid #344454',
+          borderRadius: '14px'
+        }}>
+          <h2>
+            {modules.find(m => m.id === activePage)?.icon}{' '}
+            {modules.find(m => m.id === activePage)?.title}
+          </h2>
+
+          <p>
+            هذا القسم قيد التطوير ضمن منظومة NEMER AI ENGINEERING.
+          </p>
+
+          {activePage === 'cad' && (
+            <p>سيتم تجهيز أدوات التعامل مع ملفات AutoCAD وDXF في هذه الصفحة.</p>
           )}
-        </form>
 
-        {message && <p className="message">{message}</p>}
+          {activePage === 'biomechanics' && (
+            <p>سيتم تجهيز مختبر تحليل الحركة والبايوميكانيك مستقبلاً.</p>
+          )}
 
-        <h2>
-          المخزون والبحث ({filteredMaterials.length} من {materials.length})
-        </h2>
+          {activePage === 'manufacturing' && (
+            <p>سيتم تجهيز أدوات إدارة عمليات التصنيع والإنتاج.</p>
+          )}
 
-        <input
-          type="search"
-          placeholder="ابحث باسم القطعة أو SKU أو التصنيف..."
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-        />
+          {activePage === 'cost' && (
+            <p>سيتم تجهيز حساب تكاليف المواد والإنتاج والتسعير.</p>
+          )}
+        </section>
+      )}
 
-        <select
-          value={categoryFilter}
-          onChange={e => setCategoryFilter(e.target.value)}
-        >
-          {categories.map(category => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
+      <footer style={{ marginTop: '30px' }}>
+        NEMER AI ENGINEERING · PRIVATE
+      </footer>
 
-        {filteredMaterials.map(item => (
-          <article className="material" key={item.id}>
-            <div>
-              <b>{item.material_name}</b>
-              <p>{item.category} · {item.sku || 'بدون SKU'}</p>
-              <span>{item.quantity} {item.unit}</span>
-            </div>
-
-            <div className="item-actions">
-              <button
-                type="button"
-                onClick={() => startEdit(item)}
-              >
-                ✏️ تعديل
-              </button>
-
-              <button
-                type="button"
-                className="remove"
-                onClick={() => deleteMaterial(item)}
-              >
-                🗑️ حذف
-              </button>
-            </div>
-          </article>
-        ))}
-
-        {filteredMaterials.length === 0 && (
-          <p>لا توجد أصناف تطابق البحث.</p>
-        )}
-      </section>
-
-      <footer>NEMER AI ENGINEERING · PRIVATE</footer>
     </main>
   );
 }
